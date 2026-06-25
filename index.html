@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tic Tac Toe</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      gap: 0;
+    }
+
+    h1 {
+      font-size: 2.5rem;
+      margin-bottom: 0.5rem;
+      letter-spacing: 2px;
+    }
+
+    #mode-toggle {
+      display: flex;
+      gap: 0;
+      margin-bottom: 1rem;
+      border: 2px solid #0f3460;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    #mode-toggle button {
+      padding: 0.45rem 1.2rem;
+      font-size: 0.9rem;
+      background: #16213e;
+      color: #a0c4ff;
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    #mode-toggle button.active {
+      background: #0f3460;
+      color: #fff;
+    }
+
+    #difficulty {
+      display: flex;
+      gap: 0;
+      margin-bottom: 1rem;
+      border: 2px solid #0f3460;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    #difficulty button {
+      padding: 0.35rem 1rem;
+      font-size: 0.85rem;
+      background: #16213e;
+      color: #a0c4ff;
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    #difficulty button.active {
+      background: #0f3460;
+      color: #fff;
+    }
+
+    #difficulty.hidden { display: none; }
+
+    #status {
+      font-size: 1.2rem;
+      margin-bottom: 1.5rem;
+      height: 1.5rem;
+      color: #a0c4ff;
+    }
+
+    #board {
+      display: grid;
+      grid-template-columns: repeat(3, 110px);
+      grid-template-rows: repeat(3, 110px);
+      gap: 8px;
+    }
+
+    .cell {
+      background: #16213e;
+      border: 2px solid #0f3460;
+      border-radius: 12px;
+      font-size: 3rem;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, transform 0.1s;
+      user-select: none;
+    }
+
+    .cell:hover:not(.taken):not(.blocked) {
+      background: #0f3460;
+      transform: scale(1.05);
+    }
+
+    .cell.blocked { cursor: default; }
+    .cell.x { color: #e94560; }
+    .cell.o { color: #0f9b8e; }
+
+    .cell.win {
+      background: #0f3460;
+      box-shadow: 0 0 16px rgba(160, 196, 255, 0.5);
+    }
+
+    #restart {
+      margin-top: 1.8rem;
+      padding: 0.7rem 2.2rem;
+      font-size: 1rem;
+      background: #0f3460;
+      color: #eee;
+      border: 2px solid #a0c4ff;
+      border-radius: 8px;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: background 0.15s;
+    }
+
+    #restart:hover { background: #1a4a8a; }
+
+    #scores {
+      display: flex;
+      gap: 2rem;
+      margin-top: 1.5rem;
+      font-size: 1rem;
+      color: #a0c4ff;
+    }
+
+    .score-box { text-align: center; }
+    .score-box span { display: block; font-size: 1.8rem; font-weight: bold; color: #eee; }
+  </style>
+</head>
+<body>
+  <h1>Tic Tac Toe</h1>
+
+  <div id="mode-toggle">
+    <button id="btn-2p" class="active">2 Players</button>
+    <button id="btn-ai">vs AI</button>
+  </div>
+
+  <div id="difficulty" class="hidden">
+    <button id="btn-easy">Easy</button>
+    <button id="btn-hard" class="active">Hard</button>
+  </div>
+
+  <div id="status">X's turn</div>
+  <div id="board"></div>
+  <button id="restart">Restart</button>
+  <div id="scores">
+    <div class="score-box">X <span id="score-x">0</span></div>
+    <div class="score-box">Draws <span id="score-d">0</span></div>
+    <div class="score-box">O <span id="score-o">0</span></div>
+  </div>
+
+  <script>
+    const WINS = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    let board, current, gameOver, scores;
+    let vsAI = false;
+    let difficulty = 'hard'; // 'easy' | 'hard'
+    let aiThinking = false;
+
+    function init() {
+      board = Array(9).fill('');
+      current = 'X';
+      gameOver = false;
+      aiThinking = false;
+      if (!scores) scores = { X: 0, O: 0, D: 0 };
+      render();
+      setStatus("X's turn");
+    }
+
+    function render() {
+      const el = document.getElementById('board');
+      el.innerHTML = '';
+      board.forEach((val, i) => {
+        const cell = document.createElement('div');
+        const isBlocked = aiThinking || (vsAI && current === 'O');
+        cell.className = 'cell'
+          + (val ? ` ${val.toLowerCase()} taken` : '')
+          + (!val && isBlocked ? ' blocked' : '');
+        cell.textContent = val;
+        cell.addEventListener('click', () => handleClick(i));
+        el.appendChild(cell);
+      });
+      document.getElementById('score-x').textContent = scores.X;
+      document.getElementById('score-o').textContent = scores.O;
+      document.getElementById('score-d').textContent = scores.D;
+    }
+
+    function handleClick(i) {
+      if (gameOver || board[i] || aiThinking) return;
+      if (vsAI && current === 'O') return;
+      place(i);
+      if (!gameOver && vsAI && current === 'O') scheduleAI();
+    }
+
+    function place(i) {
+      board[i] = current;
+      const win = checkWin(board);
+      if (win) {
+        gameOver = true;
+        scores[current]++;
+        render();
+        highlight(win);
+        setStatus(`${current} wins!`);
+      } else if (board.every(Boolean)) {
+        gameOver = true;
+        scores.D++;
+        render();
+        setStatus("It's a draw!");
+      } else {
+        current = current === 'X' ? 'O' : 'X';
+        render();
+        setStatus(vsAI && current === 'O' ? 'AI is thinking...' : `${current}'s turn`);
+      }
+    }
+
+    function scheduleAI() {
+      aiThinking = true;
+      render();
+      setTimeout(() => {
+        aiThinking = false;
+        const move = difficulty === 'hard' ? bestMove(board) : randomOrBest(board);
+        place(move);
+      }, 350);
+    }
+
+    // --- AI: minimax ---
+
+    function checkWin(b) {
+      return WINS.find(([a, bv, c]) =>
+        b[a] && b[a] === b[bv] && b[a] === b[c]
+      ) || null;
+    }
+
+    function minimax(b, isMax) {
+      const win = checkWin(b);
+      if (win) return isMax ? -10 : 10;
+      if (b.every(Boolean)) return 0;
+
+      const player = isMax ? 'O' : 'X'; // AI = O, maximising from AI's POV: O wants high score
+      // Actually let's define: AI is O. We want to maximise for O.
+      // isMax = true means it's O's turn (AI)
+      let best = isMax ? -Infinity : Infinity;
+      for (let i = 0; i < 9; i++) {
+        if (b[i]) continue;
+        b[i] = isMax ? 'O' : 'X';
+        const score = minimax(b, !isMax);
+        b[i] = '';
+        best = isMax ? Math.max(best, score) : Math.min(best, score);
+      }
+      return best;
+    }
+
+    function bestMove(b) {
+      let best = -Infinity, move = -1;
+      for (let i = 0; i < 9; i++) {
+        if (b[i]) continue;
+        b[i] = 'O';
+        const score = minimax(b, false);
+        b[i] = '';
+        if (score > best) { best = score; move = i; }
+      }
+      return move;
+    }
+
+    function randomOrBest(b) {
+      // Easy: 60% random, 40% optimal
+      const empty = b.map((v, i) => v ? null : i).filter(i => i !== null);
+      if (Math.random() < 0.6) return empty[Math.floor(Math.random() * empty.length)];
+      return bestMove(b);
+    }
+
+    function highlight(combo) {
+      const cells = document.querySelectorAll('.cell');
+      combo.forEach(i => cells[i].classList.add('win'));
+    }
+
+    function setStatus(msg) {
+      document.getElementById('status').textContent = msg;
+    }
+
+    // --- UI controls ---
+
+    document.getElementById('btn-2p').addEventListener('click', () => {
+      vsAI = false;
+      document.getElementById('btn-2p').classList.add('active');
+      document.getElementById('btn-ai').classList.remove('active');
+      document.getElementById('difficulty').classList.add('hidden');
+      scores = { X: 0, O: 0, D: 0 };
+      init();
+    });
+
+    document.getElementById('btn-ai').addEventListener('click', () => {
+      vsAI = true;
+      document.getElementById('btn-ai').classList.add('active');
+      document.getElementById('btn-2p').classList.remove('active');
+      document.getElementById('difficulty').classList.remove('hidden');
+      scores = { X: 0, O: 0, D: 0 };
+      init();
+    });
+
+    document.getElementById('btn-easy').addEventListener('click', () => {
+      difficulty = 'easy';
+      document.getElementById('btn-easy').classList.add('active');
+      document.getElementById('btn-hard').classList.remove('active');
+      scores = { X: 0, O: 0, D: 0 };
+      init();
+    });
+
+    document.getElementById('btn-hard').addEventListener('click', () => {
+      difficulty = 'hard';
+      document.getElementById('btn-hard').classList.add('active');
+      document.getElementById('btn-easy').classList.remove('active');
+      scores = { X: 0, O: 0, D: 0 };
+      init();
+    });
+
+    document.getElementById('restart').addEventListener('click', init);
+
+    init();
+  </script>
+</body>
+</html>
